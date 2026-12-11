@@ -142,6 +142,7 @@
   "analytics": {
     "title": "Analytics",
     "last_days": "{} days",
+    "last_year": "1 year",
     "total_incidents": "Incidents",
     "resolution_rate": "Resolved",
     "mtta": "Average time to review",

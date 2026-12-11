@@ -70,8 +70,10 @@ class ApiService {
         },
         onError: (DioException error, handler) async {
           if (error.response?.statusCode == 401) {
-            final isLogin = error.requestOptions.path.contains('/login');
-            if (!isLogin && !_sessionExpiryInFlight) {
+            final path = error.requestOptions.path;
+            final isPublic = path.contains('/login') || path.contains(ApiConstants.supportConfig);
+            final hadToken = _authToken != null && _authToken!.isNotEmpty;
+            if (!isPublic && hadToken && !_sessionExpiryInFlight) {
               _sessionExpiryInFlight = true;
               clearAuthToken();
               await storageService.deleteToken();

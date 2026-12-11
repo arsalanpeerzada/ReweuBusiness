@@ -158,6 +158,8 @@ jobs:
         run: |
           if [ -n "$PLAY_JSON" ]; then
             echo "PLAY_DEPLOY_READY=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Google Play upload skipped: neither PLAY_CONFIG_JSON nor GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret is set."
           fi
 
       - name: Deploy to Google Play Console
@@ -167,8 +169,8 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_CONFIG_JSON || secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.teniqs.reweu_partners
           releaseFiles: build/app/outputs/bundle/release/*.aab
-          track: ${{ inputs.android_track || 'internal' }}
-          status: completed
+          track: ${{ inputs.android_track || vars.ANDROID_PLAY_TRACK || 'internal' }}
+          status: ${{ vars.ANDROID_RELEASE_STATUS || 'completed' }}
 
   # -------------------------------------------------------------
   # 3. iOS: Build IPA & Upload to App Store Connect / TestFlight

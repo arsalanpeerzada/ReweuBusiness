@@ -142,6 +142,7 @@
   "analytics": {
     "title": "تجزیات",
     "last_days": "{} دن",
+    "last_year": "1 سال",
     "total_incidents": "واقعات",
     "resolution_rate": "حل شدہ",
     "mtta": "جائزے کا اوسط وقت",
