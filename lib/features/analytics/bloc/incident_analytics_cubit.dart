@@ -5,13 +5,14 @@ import '../../../core/network/api_exception.dart';
 import '../../../data/models/incident_analytics.dart';
 import '../../../data/repositories/incident_repository.dart';
 
-enum AnalyticsPeriod { days7, days30, days90 }
+enum AnalyticsPeriod { days7, days30, days90, year1 }
 
 extension AnalyticsPeriodX on AnalyticsPeriod {
   int get days => switch (this) {
         AnalyticsPeriod.days7 => 7,
         AnalyticsPeriod.days30 => 30,
         AnalyticsPeriod.days90 => 90,
+        AnalyticsPeriod.year1 => 365,
       };
 }
 

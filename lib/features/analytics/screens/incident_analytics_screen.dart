@@ -120,7 +120,16 @@ class _PeriodSelector extends StatelessWidget {
       showSelectedIcon: false,
       segments: [
         for (final p in AnalyticsPeriod.values)
-          ButtonSegment(value: p, label: Text('analytics.last_days'.tr(args: ['${p.days}']))),
+          ButtonSegment(
+            value: p,
+            label: Text(
+              p == AnalyticsPeriod.year1
+                  ? 'analytics.last_year'.tr()
+                  : 'analytics.last_days'.tr(args: ['${p.days}']),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
       ],
       selected: {selected},
       onSelectionChanged: (val) {
