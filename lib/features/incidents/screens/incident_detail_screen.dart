@@ -6,7 +6,6 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/api_constants.dart';
 import '../../../core/network/api_exception.dart';
-import '../../../core/security/secure_screen.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../data/models/incident.dart';
 import '../../../data/repositories/incident_repository.dart';
@@ -48,15 +47,7 @@ class _IncidentDetailViewState extends State<_IncidentDetailView> {
   final _commentController = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    // Customer contact details are on this screen.
-    SecureScreen.enable();
-  }
-
-  @override
   void dispose() {
-    SecureScreen.disable();
     _commentController.dispose();
     super.dispose();
   }

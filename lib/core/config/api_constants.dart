@@ -6,10 +6,14 @@ class ApiConstants {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://api.reweu.app',
+   // defaultValue: 'https://5b9f-182-188-90-2.ngrok-free.app',
   );
 
   // Endpoints
   static const String login = '/api/users/login';
+  static const String refreshToken = '/api/auth/refresh';
+  static const String logout = '/api/auth/logout';
+  static const String logoutAll = '/api/auth/logout-all';
   static const String myBusinesses = '/api/business/my-businesses';
   static const String myBranches = '/api/businessBranch/my-branches';
   static const String businesses = '/api/business/getAllBusinesses';
@@ -17,6 +21,7 @@ class ApiConstants {
   static const String incidentsByBusiness = '/api/incidents/business';
   static const String incidentDetails = '/api/incidents';
   static const String incidentAnalytics = '/api/incidents/analytics/business';
+  static const String reviewsByBusiness = '/api/reviews/business';
   static const String registerDevice = '/api/users/devices/register';
   static const String unregisterDevice = '/api/users/devices/unregister';
   static const String supportConfig = '/api/config/support';

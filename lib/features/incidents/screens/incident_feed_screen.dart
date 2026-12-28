@@ -164,15 +164,20 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
     return items.where((i) {
       final codeMatch = i.code.toLowerCase().contains(query);
       final locationMatch = i.location?.toLowerCase().contains(query) ?? false;
+      final reviewMatch = i.reviewText?.toLowerCase().contains(query) ?? false;
+      final customerMatch = i.customerName?.toLowerCase().contains(query) ?? false;
+      final itemMatch = i.itemName?.toLowerCase().contains(query) ?? false;
       final metricMatch = i.metrics.any((m) => m.toLowerCase().contains(query));
-      return codeMatch || locationMatch || metricMatch;
+      return codeMatch || locationMatch || reviewMatch || customerMatch || itemMatch || metricMatch;
     }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: context.palette.background,
+      backgroundColor: palette.background,
       appBar: AppBar(
         titleSpacing: AppSpacing.spaceMD,
         title: Semantics(
@@ -185,16 +190,11 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.insights_outlined),
-            tooltip: 'analytics.title'.tr(),
-            onPressed: _currentBusinessId > 0
-                ? () {
-                    HapticFeedback.lightImpact();
-                    context.push('/analytics?businessId=$_currentBusinessId');
-                  }
-                : null,
-          ),
+          if (_branches.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: _buildAppBarBranchButton(context),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'common.refresh'.tr(),
@@ -202,41 +202,6 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
               HapticFeedback.lightImpact();
               context.read<IncidentFeedBloc>().add(const RefreshIncidentsEvent());
             },
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            tooltip: 'common.more'.tr(),
-            onSelected: (val) async {
-              if (val == 'profile') {
-                HapticFeedback.lightImpact();
-                context.push('/profile');
-              } else if (val == 'logout') {
-                HapticFeedback.mediumImpact();
-                await signOut(context);
-              }
-            },
-            itemBuilder: (ctx) => [
-              PopupMenuItem(
-                value: 'profile',
-                child: Row(
-                  children: [
-                    const Icon(Icons.person_outline_rounded, size: 18),
-                    const SizedBox(width: 10),
-                    Text('profile.title'.tr()),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'logout',
-                child: Row(
-                  children: [
-                    const Icon(Icons.logout, size: 18),
-                    const SizedBox(width: 10),
-                    Text('auth.logout'.tr()),
-                  ],
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -262,62 +227,99 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
             );
         },
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Search & Filter header
+            // Command Pulse Hero Strip + Search + Left-aligned Status Chips
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceMD),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            hintText: 'incidents.search_hint'.tr(),
-                            suffixIcon: _searchQuery.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    tooltip: 'common.clear'.tr(),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      setState(() => _searchQuery = '');
-                                    },
-                                  )
-                                : null,
+                  const SizedBox(height: 6),
+                  BlocBuilder<IncidentFeedBloc, IncidentFeedState>(
+                    builder: (context, state) {
+                      if (state is! IncidentFeedLoaded) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _CommandPulseBanner(
+                          incidents: state.incidents,
+                          selectedStatus: _selectedStatus,
+                          onTriageTap: () => _onTabSelected(
+                            _selectedStatus == 'CRITICAL' ? 'OPEN' : 'CRITICAL',
                           ),
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                  const SizedBox(height: 12),
-
-                  // Branch filter + status tabs
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        if (_branches.length > 1) ...[
-                          _buildBranchChip(),
-                          const SizedBox(width: 8),
-                        ],
-                        _buildFilterChip('CRITICAL', 'incidents.tab_critical'.tr(), Icons.crisis_alert_rounded),
-                        const SizedBox(width: 8),
-                        _buildFilterChip('OPEN', 'incidents.tab_open'.tr(), Icons.error_outline),
-                        const SizedBox(width: 8),
-                        _buildFilterChip('ACKNOWLEDGED', 'incidents.tab_acknowledged'.tr(), Icons.pending_outlined),
-                        const SizedBox(width: 8),
-                        _buildFilterChip('RESOLVED', 'incidents.tab_resolved'.tr(), Icons.check_circle_outline),
-                        const SizedBox(width: 8),
-                        _buildFilterChip('ALL', 'incidents.tab_all'.tr(), Icons.list_alt_rounded),
-                      ],
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      hintText: 'incidents.search_hint'.tr(),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 18),
+                              tooltip: 'common.clear'.tr(),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+
+                  // Left-aligned status tabs with active count badge
+                  BlocBuilder<IncidentFeedBloc, IncidentFeedState>(
+                    builder: (context, state) {
+                      final activeCount = state is IncidentFeedLoaded ? state.incidents.length : null;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildFilterChip(
+                              'CRITICAL',
+                              'incidents.tab_critical'.tr(),
+                              Icons.crisis_alert_rounded,
+                              count: _selectedStatus == 'CRITICAL' ? activeCount : null,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'OPEN',
+                              'incidents.tab_open'.tr(),
+                              Icons.error_outline,
+                              count: _selectedStatus == 'OPEN' ? activeCount : null,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'ACKNOWLEDGED',
+                              'incidents.tab_acknowledged'.tr(),
+                              Icons.pending_outlined,
+                              count: _selectedStatus == 'ACKNOWLEDGED' ? activeCount : null,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'RESOLVED',
+                              'incidents.tab_resolved'.tr(),
+                              Icons.check_circle_outline,
+                              count: _selectedStatus == 'RESOLVED' ? activeCount : null,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'ALL',
+                              'incidents.tab_all'.tr(),
+                              Icons.list_alt_rounded,
+                              count: _selectedStatus == 'ALL' ? activeCount : null,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
                 ],
               ),
             ),
@@ -343,6 +345,49 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
     );
   }
 
+  Widget _buildAppBarBranchButton(BuildContext context) {
+    final palette = context.palette;
+    final isFiltered = _selectedBranchId != null;
+    return Semantics(
+      button: true,
+      label: 'branches.filter_semantics'.tr(args: [_branchLabel]),
+      excludeSemantics: true,
+      child: Center(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: _openBranchSelector,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isFiltered ? palette.primary.withValues(alpha: 0.14) : palette.surfaceContainer,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: isFiltered ? palette.primary : palette.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 112),
+                  child: Text(
+                    _branchLabel,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isFiltered ? palette.brandText : palette.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: palette.textSecondary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildList(BuildContext context, IncidentFeedLoaded state) {
     final filtered = _filterBySearch(state.incidents);
     final showFooter = state.hasMore || state.isLoadingMore;
@@ -363,7 +408,7 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.5,
+                        height: MediaQuery.of(context).size.height * 0.45,
                         child: _buildEmptyState(),
                       ),
                     ],
@@ -371,7 +416,12 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
                 : ListView.builder(
                     controller: _scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(AppSpacing.spaceMD),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.spaceMD,
+                      4,
+                      AppSpacing.spaceMD,
+                      AppSpacing.spaceLG,
+                    ),
                     itemCount: filtered.length + (showFooter ? 1 : 0),
                     itemBuilder: (context, index) {
                       if (index >= filtered.length) {
@@ -470,49 +520,12 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
     );
   }
 
-  Widget _buildBranchChip() {
-    final palette = context.palette;
-    final isFiltered = _selectedBranchId != null;
-    return Semantics(
-      button: true,
-      label: 'branches.filter_semantics'.tr(args: [_branchLabel]),
-      excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        onTap: _openBranchSelector,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: isFiltered ? palette.primary.withValues(alpha: 0.15) : palette.surfaceContainer,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-            border: Border.all(color: isFiltered ? palette.primary : palette.border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.storefront_outlined, size: 16, color: isFiltered ? palette.primary : palette.textSecondary),
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
-                child: Text(
-                  _branchLabel,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textPrimary,
-                  ),
-                ),
-              ),
-              Icon(Icons.arrow_drop_down, size: 18, color: palette.textSecondary),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String status, String label, IconData icon) {
+  Widget _buildFilterChip(
+    String status,
+    String label,
+    IconData icon, {
+    int? count,
+  }) {
     final isSelected = _selectedStatus == status;
     final isCritical = status == 'CRITICAL';
 
@@ -557,18 +570,18 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
         onTap: () => _onTabSelected(status),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
             border: Border.all(
               color: borderColor,
-              width: isSelected || isCritical ? 1.5 : 1,
+              width: isSelected || isCritical ? 1.4 : 1,
             ),
             boxShadow: isCritical && isSelected
                 ? [
                     BoxShadow(
-                      color: context.palette.severityCritical.withValues(alpha: 0.3),
+                      color: context.palette.severityCritical.withValues(alpha: 0.28),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -578,20 +591,34 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 16,
-                color: iconColor,
-              ),
+              Icon(icon, size: 15, color: iconColor),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: textColor,
                 ),
               ),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: textColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -610,7 +637,7 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
           padding: const EdgeInsets.all(AppSpacing.spaceMD),
           decoration: BoxDecoration(
             color: context.palette.surface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMD),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: context.palette.border),
           ),
           child: Column(
@@ -624,13 +651,13 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              const Bone.text(words: 3),
+              const Bone.multiText(lines: 2),
               const SizedBox(height: 10),
               Row(
                 children: const [
-                  Bone.button(width: 80, height: 24),
+                  Bone.button(width: 96, height: 24),
                   SizedBox(width: 8),
-                  Bone.button(width: 90, height: 24),
+                  Bone.button(width: 86, height: 24),
                 ],
               ),
             ],
@@ -677,6 +704,197 @@ class _IncidentFeedScreenState extends State<IncidentFeedScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CommandPulseBanner extends StatelessWidget {
+  final List<IncidentListResponse> incidents;
+  final String selectedStatus;
+  final VoidCallback onTriageTap;
+
+  const _CommandPulseBanner({
+    required this.incidents,
+    required this.selectedStatus,
+    required this.onTriageTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final total = incidents.length;
+    final criticalCount =
+        incidents.where((i) => i.severity.toUpperCase() == 'CRITICAL').length;
+    final highCount =
+        incidents.where((i) => i.severity.toUpperCase() == 'HIGH').length;
+    final mediumCount =
+        incidents.where((i) => i.severity.toUpperCase() == 'MEDIUM').length;
+
+    final isClear = total == 0;
+    final accent = isClear
+        ? palette.sentimentExcellent
+        : criticalCount > 0
+            ? palette.severityCritical
+            : palette.severityHigh;
+
+    final headline = isClear
+        ? 'incidents.command_all_clear'.tr()
+        : selectedStatus == 'RESOLVED'
+            ? 'incidents.command_resolved_count'.tr(args: ['$total'])
+            : 'incidents.command_action_count'.tr(args: ['$total']);
+
+    final breakdown = <Widget>[];
+    void addPart(int count, String label, Color color) {
+      if (count <= 0) return;
+      if (breakdown.isNotEmpty) {
+        breakdown.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text('•', style: TextStyle(color: palette.textHint, fontSize: 12)),
+          ),
+        );
+      }
+      breakdown.add(
+        Text(
+          '$count $label',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+        ),
+      );
+    }
+
+    addPart(criticalCount, 'severity.critical'.tr(), palette.severityCritical);
+    addPart(highCount, 'severity.high'.tr(), palette.severityHigh);
+    addPart(mediumCount, 'severity.medium'.tr(), palette.severityMedium);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: palette.isDark ? 0.15 : 0.08),
+            palette.surface,
+            palette.primary.withValues(alpha: palette.isDark ? 0.07 : 0.04),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: 0.32)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            child: isClear
+                ? Icon(Icons.verified_rounded, size: 18, color: accent)
+                : _LivePulseDot(color: accent),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  headline,
+                  style: AppTypography.bodyMedium(context).copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                if (breakdown.isNotEmpty)
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: breakdown,
+                  )
+                else
+                  Text(
+                    'incidents.command_monitoring'.tr(),
+                    style: AppTypography.caption(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          if (!isClear && (criticalCount > 0 || selectedStatus == 'CRITICAL')) ...[
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    selectedStatus == 'CRITICAL' ? palette.primary : palette.severityCritical,
+                foregroundColor:
+                    selectedStatus == 'CRITICAL' ? palette.onPrimary : palette.onSeverity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+              ),
+              onPressed: onTriageTap,
+              child: Text(
+                selectedStatus == 'CRITICAL'
+                    ? 'incidents.tab_open'.tr()
+                    : 'reviews.triage_cta'.tr(),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LivePulseDot extends StatefulWidget {
+  final Color color;
+
+  const _LivePulseDot({required this.color});
+
+  @override
+  State<_LivePulseDot> createState() => _LivePulseDotState();
+}
+
+class _LivePulseDotState extends State<_LivePulseDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.4, end: 1.0).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      ),
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: widget.color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: widget.color.withValues(alpha: 0.5),
+              blurRadius: 6,
+            ),
+          ],
+        ),
       ),
     );
   }

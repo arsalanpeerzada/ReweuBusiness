@@ -35,8 +35,11 @@ class AuthRepository {
 
     final loginUser = LoginUserResponse.fromJson(data);
 
-    // Save token securely & set in API service
+    // Save access & refresh tokens securely and set in API service
     await storageService.saveToken(loginUser.token);
+    if (loginUser.refreshToken != null && loginUser.refreshToken!.isNotEmpty) {
+      await storageService.saveRefreshToken(loginUser.refreshToken!);
+    }
     apiService.setAuthToken(loginUser.token);
 
     // Save initial user context including roles
@@ -114,6 +117,10 @@ class AuthRepository {
     try {
       await onBeforeSignOut?.call();
     } catch (_) {}
+    final refreshToken = await storageService.getRefreshToken();
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await apiService.logoutSession(refreshToken);
+    }
     apiService.clearAuthToken();
     await storageService.clearAll();
   }

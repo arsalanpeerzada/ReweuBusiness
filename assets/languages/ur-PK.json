@@ -51,7 +51,11 @@
     "use_password": "اس کے بجائے پاس ورڈ سے سائن ان کریں"
   },
   "incidents": {
-    "search_hint": "کوڈ، برانچ یا پہلو سے تلاش کریں",
+    "search_hint": "شکایت، کسٹمر یا کوڈ تلاش کریں...",
+    "command_all_clear": "سب ٹھیک ہے",
+    "command_action_count": "{} مسائل پر کارروائی درکار",
+    "command_resolved_count": "{} حل شدہ واقعات",
+    "command_monitoring": "لائیو کسٹمر فیڈ بیک مانیٹرنگ",
     "tab_critical": "سنگین",
     "tab_open": "نئے",
     "tab_acknowledged": "زیرِ کارروائی",
@@ -143,6 +147,13 @@
     "title": "تجزیات",
     "last_days": "{} دن",
     "last_year": "1 سال",
+    "sla_aged_alert": "{} پرانے کھلے (>48 گھنٹے) • {} کھلے",
+    "sla_open_alert": "{} کھلے واقعات توجہ کے منتظر ہیں",
+    "sla_fix_cta": "حل کریں",
+    "avg_rating": "اوسط ریٹنگ",
+    "mood_index": "موڈ انڈیکس",
+    "rating_breakdown": "ریٹنگ کی تفصیل",
+    "view_reviews": "ریویوز ←",
     "total_incidents": "واقعات",
     "resolution_rate": "حل شدہ",
     "mtta": "جائزے کا اوسط وقت",
@@ -197,6 +208,7 @@
     "just_now": "ابھی",
     "minutes_ago": "{} منٹ پہلے",
     "hours_ago": "{} گھنٹے پہلے",
+    "days_ago": "{} دن پہلے",
     "short_minutes": "{} منٹ",
     "short_hours": "{} گھنٹے",
     "short_hours_minutes": "{} گھنٹے {} منٹ",
@@ -244,5 +256,32 @@
     "email_subject": "ری وییو پارٹنرز سپورٹ درخواست",
     "super_admin": "سپر ایڈمن",
     "you": "آپ"
+  },
+  "nav": {
+    "incidents": "واقعات",
+    "reviews": "ریویوز",
+    "analytics": "تجزیات",
+    "profile": "پروفائل"
+  },
+  "reviews": {
+    "title": "کسٹمر ریویوز",
+    "summary_title": "تمام کسٹمر فیڈ بیک",
+    "total_count": "{} ریویوز",
+    "positive_mood": "{}% مثبت رائے",
+    "sentiment_happy": "{}% خوش",
+    "sentiment_neutral": "{}% غیر جانبدار",
+    "sentiment_low": "{}% کم",
+    "open_incidents_count": "{} کھلے ←",
+    "view_incidents": "واقعات ←",
+    "search_hint": "ریویو، برانچ یا کسٹمر تلاش کریں...",
+    "filter_all": "سب",
+    "filter_low": "≤ 3★",
+    "filter_positive": "4–5★",
+    "filter_incident": "انسیڈنٹ والے",
+    "linked_incident": "انسیڈنٹ {} • {}",
+    "triage_cta": "جائزہ لیں",
+    "load_error": "ریویوز لوڈ نہیں ہو سکے",
+    "empty_title": "کوئی ریویو نہیں ملا",
+    "empty_subtitle": "فلٹر یا برانچ تبدیل کر کے دوبارہ کوشش کریں۔"
   }
 }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Deny all cleartext HTTP globally and trust only OS system CAs (rejects user-installed proxy CAs like Charles/Burp). -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Strict SPKI SHA-256 pinning for production Reweu API (intermediate + ISRG root backup pins survive 90-day leaf renewals). -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.reweu.app</domain>
+        <pin-set expiration="2028-09-01">
+            <!-- Let's Encrypt YE1 intermediate (valid to 2028-09-03) -->
+            <pin digest="SHA-256">brzvtCELCIZUo4sD/qPX0ccRtPsd3DY6RfmxpOU9oB4=</pin>
+            <!-- ISRG Root YE cross-signed (valid to 2032-09-03) -->
+            <pin digest="SHA-256">sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=</pin>
+            <!-- ISRG Root X2 (valid to 2040-09-17) -->
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin>
+            <!-- ISRG Root X1 backup root (valid to 2035-06-04) -->
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
+        </pin-set>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+
+    <!-- Debug builds only: permit user certificates for local debugging without weakening release builds. -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

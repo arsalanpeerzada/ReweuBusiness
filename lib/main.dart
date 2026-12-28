@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,83 +15,94 @@ import 'core/storage/storage_service.dart';
 import 'core/widgets/app_logo.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/incident_repository.dart';
+import 'data/repositories/review_repository.dart';
 import 'data/repositories/support_repository.dart';
 import 'features/incidents/bloc/incident_feed_bloc.dart';
+import 'features/reviews/bloc/reviews_cubit.dart';
 import 'routes/app_router.dart';
 import 'theme/app_palette.dart';
 import 'theme/app_theme.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  } catch (_) {}
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-  ));
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+void main() {
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    try {
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    } catch (_) {}
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+    ));
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-  GoogleFonts.config.allowRuntimeFetching = false;
-  try {
-    await EasyLocalization.ensureInitialized().timeout(const Duration(seconds: 5));
-  } catch (e) {
-    debugPrint('EasyLocalization init failed: $e');
-  }
+    GoogleFonts.config.allowRuntimeFetching = false;
+    try {
+      await EasyLocalization.ensureInitialized().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      if (kDebugMode) debugPrint('EasyLocalization init failed: $e');
+    }
 
-  final storageService = await StorageService.init();
-  final apiService = ApiService(storageService: storageService);
-  final incidentRepository = IncidentRepository(apiService, cache: storageService);
-  final supportRepository = SupportRepository(
-    apiService: apiService,
-    storageService: storageService,
-  );
-  final pushService = PushService(
-    apiService: apiService,
-    storageService: storageService,
-  );
-  final authRepository = AuthRepository(
-    apiService: apiService,
-    storageService: storageService,
-    onSignedIn: pushService.registerDevice,
-    onBeforeSignOut: pushService.unregisterDevice,
-  );
-  final biometricService = BiometricService();
-  final appLock = AppLockController(storageService);
+    final storageService = await StorageService.init();
+    final apiService = ApiService(storageService: storageService);
+    final incidentRepository = IncidentRepository(apiService, cache: storageService);
+    final reviewRepository = ReviewRepository(apiService, cache: storageService);
+    final supportRepository = SupportRepository(
+      apiService: apiService,
+      storageService: storageService,
+    );
+    final pushService = PushService(
+      apiService: apiService,
+      storageService: storageService,
+    );
+    final authRepository = AuthRepository(
+      apiService: apiService,
+      storageService: storageService,
+      onSignedIn: pushService.registerDevice,
+      onBeforeSignOut: pushService.unregisterDevice,
+    );
+    final biometricService = BiometricService();
+    final appLock = AppLockController(storageService);
 
-  final appRouter = AppRouter(
-    storageService: storageService,
-    biometricService: biometricService,
-    authRepository: authRepository,
-    appLock: appLock,
-  );
+    final appRouter = AppRouter(
+      storageService: storageService,
+      biometricService: biometricService,
+      authRepository: authRepository,
+      appLock: appLock,
+    );
 
-  runApp(
-    EasyLocalization(
-      supportedLocales: const [
-        Locale('en', 'US'),
-        Locale('ur', 'PK'),
-      ],
-      path: 'assets/languages',
-      fallbackLocale: const Locale('en', 'US'),
-      saveLocale: true,
-      child: ReweuBusinessApp(
-        storageService: storageService,
-        incidentRepository: incidentRepository,
-        supportRepository: supportRepository,
-        authRepository: authRepository,
-        biometricService: biometricService,
-        pushService: pushService,
-        appLock: appLock,
-        appRouter: appRouter,
+    runApp(
+      EasyLocalization(
+        supportedLocales: const [
+          Locale('en', 'US'),
+          Locale('ur', 'PK'),
+        ],
+        path: 'assets/languages',
+        fallbackLocale: const Locale('en', 'US'),
+        saveLocale: true,
+        child: ReweuBusinessApp(
+          storageService: storageService,
+          incidentRepository: incidentRepository,
+          reviewRepository: reviewRepository,
+          supportRepository: supportRepository,
+          authRepository: authRepository,
+          biometricService: biometricService,
+          pushService: pushService,
+          appLock: appLock,
+          appRouter: appRouter,
+        ),
       ),
-    ),
-  );
+    );
+  }, (error, stack) {
+    if (kDebugMode) {
+      debugPrint('Uncaught zone error: $error\n$stack');
+    }
+  });
 }
 
 class ReweuBusinessApp extends StatefulWidget {
   final StorageService storageService;
   final IncidentRepository incidentRepository;
+  final ReviewRepository reviewRepository;
   final SupportRepository supportRepository;
   final AuthRepository authRepository;
   final BiometricService biometricService;
@@ -100,6 +114,7 @@ class ReweuBusinessApp extends StatefulWidget {
     super.key,
     required this.storageService,
     required this.incidentRepository,
+    required this.reviewRepository,
     required this.supportRepository,
     required this.authRepository,
     required this.biometricService,
@@ -184,6 +199,7 @@ class _ReweuBusinessAppState extends State<ReweuBusinessApp> with WidgetsBinding
       providers: [
         RepositoryProvider.value(value: widget.storageService),
         RepositoryProvider.value(value: widget.incidentRepository),
+        RepositoryProvider.value(value: widget.reviewRepository),
         RepositoryProvider.value(value: widget.supportRepository),
         RepositoryProvider.value(value: widget.authRepository),
         RepositoryProvider.value(value: widget.biometricService),
@@ -191,6 +207,9 @@ class _ReweuBusinessAppState extends State<ReweuBusinessApp> with WidgetsBinding
         ChangeNotifierProvider.value(value: widget.appLock),
         BlocProvider(
           create: (context) => IncidentFeedBloc(widget.incidentRepository),
+        ),
+        BlocProvider(
+          create: (context) => ReviewsCubit(widget.reviewRepository),
         ),
       ],
       child: MaterialApp.router(

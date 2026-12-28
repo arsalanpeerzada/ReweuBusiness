@@ -51,7 +51,11 @@
     "use_password": "Sign in with password instead"
   },
   "incidents": {
-    "search_hint": "Search by code, branch or dimension",
+    "search_hint": "Search complaint, customer, code...",
+    "command_all_clear": "All clear",
+    "command_action_count": "{} issues need action",
+    "command_resolved_count": "{} resolved incidents",
+    "command_monitoring": "Live customer feedback monitoring",
     "tab_critical": "Critical",
     "tab_open": "New",
     "tab_acknowledged": "In progress",
@@ -143,6 +147,13 @@
     "title": "Analytics",
     "last_days": "{} days",
     "last_year": "1 year",
+    "sla_aged_alert": "{} aged open (>48h) • {} open",
+    "sla_open_alert": "{} open incidents need attention",
+    "sla_fix_cta": "Fix",
+    "avg_rating": "Avg rating",
+    "mood_index": "Mood index",
+    "rating_breakdown": "Rating breakdown",
+    "view_reviews": "Reviews →",
     "total_incidents": "Incidents",
     "resolution_rate": "Resolved",
     "mtta": "Average time to review",
@@ -197,6 +208,7 @@
     "just_now": "just now",
     "minutes_ago": "{}m ago",
     "hours_ago": "{}h ago",
+    "days_ago": "{}d ago",
     "short_minutes": "{}m",
     "short_hours": "{}h",
     "short_hours_minutes": "{}h {}m",
@@ -244,5 +256,32 @@
     "email_subject": "Reweu Partners Support Request",
     "super_admin": "Super Admin",
     "you": "You"
+  },
+  "nav": {
+    "incidents": "Incidents",
+    "reviews": "Reviews",
+    "analytics": "Analytics",
+    "profile": "Profile"
+  },
+  "reviews": {
+    "title": "Customer Reviews",
+    "summary_title": "All customer feedback",
+    "total_count": "{} reviews",
+    "positive_mood": "{}% Positive Mood",
+    "sentiment_happy": "{}% Happy",
+    "sentiment_neutral": "{}% Neutral",
+    "sentiment_low": "{}% Low",
+    "open_incidents_count": "{} Open →",
+    "view_incidents": "Incidents →",
+    "search_hint": "Search reviews, branch, customer...",
+    "filter_all": "All",
+    "filter_low": "≤ 3★",
+    "filter_positive": "4–5★",
+    "filter_incident": "Has Incident",
+    "linked_incident": "Incident {} • {}",
+    "triage_cta": "Triage",
+    "load_error": "Couldn't load reviews",
+    "empty_title": "No reviews found",
+    "empty_subtitle": "Try changing your filter or branch selection."
   }
 }

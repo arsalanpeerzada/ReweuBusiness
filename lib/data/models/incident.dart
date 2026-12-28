@@ -1,9 +1,39 @@
+class ParsedIncidentMetric {
+  final String label;
+  final int? score;
+  final int maxScore;
+
+  const ParsedIncidentMetric({
+    required this.label,
+    this.score,
+    this.maxScore = 5,
+  });
+
+  static final RegExp _scorePattern = RegExp(r'^(.*?)\s+(\d+)\s*/\s*(\d+)$');
+
+  factory ParsedIncidentMetric.parse(String raw) {
+    final cleaned = raw.trim().replaceAll('_', ' ');
+    final match = _scorePattern.firstMatch(cleaned);
+    if (match != null) {
+      return ParsedIncidentMetric(
+        label: match.group(1)?.trim() ?? cleaned,
+        score: int.tryParse(match.group(2) ?? ''),
+        maxScore: int.tryParse(match.group(3) ?? '') ?? 5,
+      );
+    }
+    return ParsedIncidentMetric(label: cleaned);
+  }
+}
+
 class IncidentListResponse {
   final int id;
   final String code;
   final DateTime createdAt;
   final double? rating;
   final int reviewId;
+  final String? reviewText;
+  final String? customerName;
+  final String? itemName;
   final List<String> metrics;
   final String? location;
   final String? email;
@@ -18,6 +48,9 @@ class IncidentListResponse {
     required this.createdAt,
     this.rating,
     required this.reviewId,
+    this.reviewText,
+    this.customerName,
+    this.itemName,
     required this.metrics,
     this.location,
     this.email,
@@ -26,6 +59,9 @@ class IncidentListResponse {
     required this.status,
     required this.severity,
   });
+
+  List<ParsedIncidentMetric> get parsedMetrics =>
+      metrics.map(ParsedIncidentMetric.parse).toList();
 
   factory IncidentListResponse.fromJson(Map<String, dynamic> json) {
     return IncidentListResponse(
@@ -38,6 +74,9 @@ class IncidentListResponse {
       reviewId: json['reviewId'] is int
           ? json['reviewId']
           : int.tryParse(json['reviewId']?.toString() ?? '0') ?? 0,
+      reviewText: json['reviewText']?.toString(),
+      customerName: json['customerName']?.toString(),
+      itemName: json['itemName']?.toString(),
       metrics: (json['metrics'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
