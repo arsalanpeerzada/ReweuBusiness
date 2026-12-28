@@ -11,15 +11,18 @@ import '../features/auth/screens/login_screen.dart';
 import '../features/incidents/screens/incident_detail_screen.dart';
 import '../features/incidents/screens/incident_feed_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
+import '../features/reviews/screens/reviews_screen.dart';
 import '../features/support/screens/support_chat_screen.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'partner_shell.dart';
 
 class AppRouter {
   final StorageService storageService;
   final BiometricService biometricService;
   final AuthRepository authRepository;
   final AppLockController appLock;
+  final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
   AppRouter({
     required this.storageService,
@@ -31,6 +34,7 @@ class AppRouter {
   int _storedBusinessId() => storageService.getBusinessId() ?? 0;
 
   late final GoRouter router = GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/incidents',
     refreshListenable: appLock,
     redirect: (context, state) {
@@ -57,6 +61,7 @@ class AppRouter {
     routes: [
       GoRoute(
         path: '/login',
+        parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => LoginScreen(
           storageService: storageService,
           biometricService: biometricService,
@@ -65,18 +70,12 @@ class AppRouter {
       ),
       GoRoute(
         path: '/lock',
+        parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => LockScreen(from: state.uri.queryParameters['from']),
       ),
       GoRoute(
-        path: '/profile',
-        builder: (context, state) => ProfileScreen(
-          storageService: storageService,
-          authRepository: authRepository,
-          biometricService: biometricService,
-        ),
-      ),
-      GoRoute(
         path: '/support/chat',
+        parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
           final incidentId = int.tryParse(state.uri.queryParameters['incidentId'] ?? '');
           final incidentCode = state.uri.queryParameters['incidentCode'];
@@ -86,29 +85,82 @@ class AppRouter {
           );
         },
       ),
-      GoRoute(
-        path: '/analytics',
-        builder: (context, state) {
-          final businessId =
-              int.tryParse(state.uri.queryParameters['businessId'] ?? '') ?? _storedBusinessId();
-          return IncidentAnalyticsScreen(businessId: businessId);
-        },
-      ),
-      GoRoute(
-        path: '/incidents',
-        builder: (context, state) {
-          final businessIdStr = state.uri.queryParameters['businessId'];
-          final businessId = int.tryParse(businessIdStr ?? '') ?? _storedBusinessId();
-          return IncidentFeedScreen(businessId: businessId);
-        },
-        routes: [
-          GoRoute(
-            path: ':id',
-            builder: (context, state) {
-              final incidentIdStr = state.pathParameters['id'] ?? '0';
-              final incidentId = int.tryParse(incidentIdStr) ?? 0;
-              return IncidentDetailScreen(incidentId: incidentId);
-            },
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            PartnerShell(navigationShell: navigationShell),
+        branches: [
+          // Tab 0: Incidents (Critical Management System)
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/incidents',
+                builder: (context, state) {
+                  final businessIdStr = state.uri.queryParameters['businessId'];
+                  final businessId =
+                      int.tryParse(businessIdStr ?? '') ?? _storedBusinessId();
+                  return IncidentFeedScreen(businessId: businessId);
+                },
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) {
+                      final incidentIdStr = state.pathParameters['id'] ?? '0';
+                      final incidentId = int.tryParse(incidentIdStr) ?? 0;
+                      return IncidentDetailScreen(incidentId: incidentId);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Tab 1: All Reviews
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/reviews',
+                builder: (context, state) {
+                  final businessId =
+                      int.tryParse(state.uri.queryParameters['businessId'] ?? '') ??
+                          _storedBusinessId();
+                  return ReviewsScreen(
+                    businessId: businessId,
+                    onSwitchToIncidents: () => router.go('/incidents'),
+                  );
+                },
+              ),
+            ],
+          ),
+          // Tab 2: Stacked Analytics
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/analytics',
+                builder: (context, state) {
+                  final businessId =
+                      int.tryParse(state.uri.queryParameters['businessId'] ?? '') ??
+                          _storedBusinessId();
+                  return IncidentAnalyticsScreen(
+                    businessId: businessId,
+                    onSwitchToIncidents: () => router.go('/incidents'),
+                    onSwitchToReviews: () => router.go('/reviews'),
+                  );
+                },
+              ),
+            ],
+          ),
+          // Tab 3: Profile & Settings
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (context, state) => ProfileScreen(
+                  storageService: storageService,
+                  authRepository: authRepository,
+                  biometricService: biometricService,
+                ),
+              ),
+            ],
           ),
         ],
       ),

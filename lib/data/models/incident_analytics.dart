@@ -3,6 +3,8 @@
 class IncidentAnalytics {
   final int totalIncidents;
   final int resolvedIncidents;
+  final int openIncidents;
+  final int agedOpenIncidents;
   final int avgReviewTimeMinutes;
   final int avgResolveTimeMinutes;
   final List<SeverityTrendPoint> severityTrend;
@@ -12,6 +14,8 @@ class IncidentAnalytics {
   const IncidentAnalytics({
     required this.totalIncidents,
     required this.resolvedIncidents,
+    this.openIncidents = 0,
+    this.agedOpenIncidents = 0,
     required this.avgReviewTimeMinutes,
     required this.avgResolveTimeMinutes,
     required this.severityTrend,
@@ -26,9 +30,16 @@ class IncidentAnalytics {
     final kpis = json['kpis'] is Map<String, dynamic>
         ? json['kpis'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final total = _int(kpis['totalIncidents']);
+    final resolved = _int(kpis['resolvedIncidents']);
+    final open = kpis.containsKey('openIncidents')
+        ? _int(kpis['openIncidents'])
+        : (total - resolved).clamp(0, total);
     return IncidentAnalytics(
-      totalIncidents: _int(kpis['totalIncidents']),
-      resolvedIncidents: _int(kpis['resolvedIncidents']),
+      totalIncidents: total,
+      resolvedIncidents: resolved,
+      openIncidents: open,
+      agedOpenIncidents: _int(kpis['agedOpenIncidents']),
       avgReviewTimeMinutes: _int(kpis['avgReviewTimeMinutes']),
       avgResolveTimeMinutes: _int(kpis['avgResolveTimeMinutes']),
       severityTrend: (json['severityChartData'] as List<dynamic>? ?? const [])

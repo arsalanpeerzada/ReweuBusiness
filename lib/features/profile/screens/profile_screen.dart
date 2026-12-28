@@ -16,6 +16,7 @@ import '../../../theme/app_palette.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../../auth/sign_out.dart';
+import '../../reviews/bloc/reviews_cubit.dart';
 import '../../support/widgets/support_contact_sheet.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -127,6 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('profile.switched_to'.tr(args: [business.name]))),
     );
+    context.read<ReviewsCubit>().load(businessId: business.id);
     context.go('/incidents?businessId=${business.id}');
   }
 

@@ -36,7 +36,9 @@ class FirebaseBootstrap {
       await Firebase.initializeApp().timeout(const Duration(seconds: 5));
       available = true;
     } catch (e) {
-      debugPrint('Firebase is not configured, push and crash reporting are off: $e');
+      if (kDebugMode) {
+        debugPrint('Firebase is not configured, push and crash reporting are off: $e');
+      }
       available = false;
       return false;
     }
@@ -51,13 +53,13 @@ class FirebaseBootstrap {
         return true;
       };
     } catch (e) {
-      debugPrint('Crashlytics setup failed: $e');
+      if (kDebugMode) debugPrint('Crashlytics setup failed: $e');
     }
 
     try {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     } catch (e) {
-      debugPrint('FirebaseMessaging background handler registration failed: $e');
+      if (kDebugMode) debugPrint('FirebaseMessaging background handler registration failed: $e');
     }
     return true;
   }
@@ -176,7 +178,7 @@ class PushService {
         _sendToken(t).catchError((_) {});
       });
     } catch (e) {
-      debugPrint('Push registration failed: $e');
+      if (kDebugMode) debugPrint('Push registration failed: $e');
     }
   }
 

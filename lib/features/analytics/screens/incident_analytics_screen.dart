@@ -2,26 +2,74 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/storage/storage_service.dart';
 import '../../../data/models/incident_analytics.dart';
+import '../../../data/models/review.dart';
 import '../../../data/repositories/incident_repository.dart';
+import '../../../data/repositories/review_repository.dart';
 import '../../../theme/app_palette.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../bloc/incident_analytics_cubit.dart';
 
-class IncidentAnalyticsScreen extends StatelessWidget {
+class IncidentAnalyticsScreen extends StatefulWidget {
   final int businessId;
+  final VoidCallback? onSwitchToIncidents;
+  final VoidCallback? onSwitchToReviews;
 
-  const IncidentAnalyticsScreen({super.key, required this.businessId});
+  const IncidentAnalyticsScreen({
+    super.key,
+    required this.businessId,
+    this.onSwitchToIncidents,
+    this.onSwitchToReviews,
+  });
+
+  @override
+  State<IncidentAnalyticsScreen> createState() => _IncidentAnalyticsScreenState();
+}
+
+class _IncidentAnalyticsScreenState extends State<IncidentAnalyticsScreen> {
+  late final IncidentAnalyticsCubit _cubit;
+
+  int _resolvedBusinessId() {
+    if (widget.businessId > 0) return widget.businessId;
+    return context.read<StorageService>().getBusinessId() ?? 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit = IncidentAnalyticsCubit(
+      context.read<IncidentRepository>(),
+      reviewRepository: context.read<ReviewRepository>(),
+      businessId: _resolvedBusinessId(),
+    )..load();
+  }
+
+  @override
+  void didUpdateWidget(covariant IncidentAnalyticsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final id = _resolvedBusinessId();
+    if (id > 0 && id != _cubit.businessId) {
+      _cubit.load(null, id);
+    }
+  }
+
+  @override
+  void dispose() {
+    _cubit.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => IncidentAnalyticsCubit(
-        context.read<IncidentRepository>(),
-        businessId: businessId,
-      )..load(),
-      child: const _AnalyticsView(),
+    return BlocProvider.value(
+      value: _cubit,
+      child: _AnalyticsView(
+        onSwitchToIncidents: widget.onSwitchToIncidents,
+        onSwitchToReviews: widget.onSwitchToReviews,
+      ),
     );
   }
 }
@@ -45,7 +93,13 @@ String formatMinutes(int minutes) {
 }
 
 class _AnalyticsView extends StatelessWidget {
-  const _AnalyticsView();
+  final VoidCallback? onSwitchToIncidents;
+  final VoidCallback? onSwitchToReviews;
+
+  const _AnalyticsView({
+    this.onSwitchToIncidents,
+    this.onSwitchToReviews,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +112,10 @@ class _AnalyticsView extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'common.refresh'.tr(),
-            onPressed: () => context.read<IncidentAnalyticsCubit>().load(),
+            onPressed: () {
+              final id = context.read<StorageService>().getBusinessId();
+              context.read<IncidentAnalyticsCubit>().load(null, id);
+            },
           ),
         ],
       ),
@@ -66,13 +123,16 @@ class _AnalyticsView extends StatelessWidget {
         builder: (context, state) {
           return RefreshIndicator(
             color: palette.primary,
-            onRefresh: () => context.read<IncidentAnalyticsCubit>().load(),
+            onRefresh: () {
+              final id = context.read<StorageService>().getBusinessId();
+              return context.read<IncidentAnalyticsCubit>().load(null, id);
+            },
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.spaceMD),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 _PeriodSelector(selected: state.period),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 if (state.isLoading && state.data == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 80),
@@ -82,17 +142,35 @@ class _AnalyticsView extends StatelessWidget {
                   _ErrorView(message: state.error!)
                 else if (state.data != null) ...[
                   if (state.isLoading)
-                    LinearProgressIndicator(color: palette.primary, minHeight: 2),
-                  _KpiGrid(data: state.data!),
-                  const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(color: palette.primary, minHeight: 2),
+                    ),
+                  if (state.data!.openIncidents > 0 || state.data!.agedOpenIncidents > 0) ...[
+                    _SlaAlertStrip(
+                      openCount: state.data!.openIncidents,
+                      agedCount: state.data!.agedOpenIncidents,
+                      onAction: onSwitchToIncidents ?? () => context.go('/incidents'),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  _KpiGrid(data: state.data!, reviewStats: state.reviewStats),
+                  const SizedBox(height: 16),
                   _SeverityTrend(points: state.data!.severityTrend),
-                  const SizedBox(height: 20),
+                  if (state.reviewStats != null && state.reviewStats!.totalReviews > 0) ...[
+                    const SizedBox(height: 16),
+                    _RatingBreakdownCard(
+                      stats: state.reviewStats!,
+                      onViewReviews: onSwitchToReviews ?? () => context.go('/reviews'),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   _PerformanceTable(
                     title: 'analytics.by_branch'.tr(),
                     nameHeader: 'common.branch'.tr(),
                     rows: state.data!.locationPerformance,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   _PerformanceTable(
                     title: 'analytics.by_staff'.tr(),
                     nameHeader: 'analytics.staff'.tr(),
@@ -146,27 +224,134 @@ class _PeriodSelector extends StatelessWidget {
   }
 }
 
-class _KpiGrid extends StatelessWidget {
-  final IncidentAnalytics data;
+class _SlaAlertStrip extends StatelessWidget {
+  final int openCount;
+  final int agedCount;
+  final VoidCallback onAction;
 
-  const _KpiGrid({required this.data});
+  const _SlaAlertStrip({
+    required this.openCount,
+    required this.agedCount,
+    required this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final percent = NumberFormat.percentPattern(Localizations.localeOf(context).toString()).format(data.resolutionRate);
-    final tiles = [
-      _KpiTile(label: 'analytics.total_incidents'.tr(), value: '${data.totalIncidents}', icon: Icons.report_outlined),
-      _KpiTile(label: 'analytics.resolution_rate'.tr(), value: percent, icon: Icons.task_alt_outlined),
-      _KpiTile(label: 'analytics.mtta'.tr(), value: formatMinutes(data.avgReviewTimeMinutes), icon: Icons.visibility_outlined),
-      _KpiTile(label: 'analytics.mttr'.tr(), value: formatMinutes(data.avgResolveTimeMinutes), icon: Icons.timer_outlined),
+    final palette = context.palette;
+    final hasAged = agedCount > 0;
+    final accent = hasAged ? palette.severityCritical : palette.severityHigh;
+    final bg = hasAged ? palette.severityCriticalContainer : palette.severityHighContainer;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMD),
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.bolt_rounded, size: 18, color: accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              hasAged
+                  ? 'analytics.sla_aged_alert'.tr(args: ['$agedCount', '$openCount'])
+                  : 'analytics.sla_open_alert'.tr(args: ['$openCount']),
+              style: AppTypography.bodySmall(context).copyWith(
+                color: accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: palette.textPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: onAction,
+            child: Text(
+              'analytics.sla_fix_cta'.tr(),
+              style: AppTypography.bodySmall(context).copyWith(
+                color: palette.textPrimary,
+                fontWeight: FontWeight.w700,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KpiGrid extends StatelessWidget {
+  final IncidentAnalytics data;
+  final PartnerReviewStats? reviewStats;
+
+  const _KpiGrid({required this.data, this.reviewStats});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final percent = NumberFormat.percentPattern(Localizations.localeOf(context).toString())
+        .format(data.resolutionRate);
+    final tiles = <Widget>[
+      _KpiTile(
+        label: 'analytics.total_incidents'.tr(),
+        value: '${data.totalIncidents}',
+        icon: Icons.report_outlined,
+        accent: palette.textPrimary,
+      ),
+      _KpiTile(
+        label: 'analytics.resolution_rate'.tr(),
+        value: percent,
+        icon: Icons.task_alt_outlined,
+        accent: palette.sentimentExcellent,
+        progress: data.resolutionRate.clamp(0.0, 1.0),
+      ),
+      _KpiTile(
+        label: 'analytics.mtta'.tr(),
+        value: formatMinutes(data.avgReviewTimeMinutes),
+        icon: Icons.visibility_outlined,
+        accent: palette.brandText,
+      ),
+      _KpiTile(
+        label: 'analytics.mttr'.tr(),
+        value: formatMinutes(data.avgResolveTimeMinutes),
+        icon: Icons.timer_outlined,
+        accent: palette.sentimentGood,
+      ),
+      if (reviewStats != null) ...[
+        _KpiTile(
+          label: 'analytics.avg_rating'.tr(),
+          value: reviewStats!.totalReviews > 0
+              ? '★ ${reviewStats!.averageRating.toStringAsFixed(1)}'
+              : '—',
+          icon: Icons.star_outline_rounded,
+          accent: reviewStats!.totalReviews > 0
+              ? palette.colorForRating(reviewStats!.averageRating)
+              : palette.textSecondary,
+        ),
+        _KpiTile(
+          label: 'analytics.mood_index'.tr(),
+          value: reviewStats!.totalReviews > 0
+              ? '${reviewStats!.moodIndex.toStringAsFixed(0)}%'
+              : '—',
+          icon: Icons.sentiment_satisfied_alt_outlined,
+          accent: palette.textPrimary,
+        ),
+      ],
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 600 ? 4 : 2;
-        final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+        final columns = constraints.maxWidth >= 600 ? 3 : 2;
+        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
         return Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: 10,
+          runSpacing: 10,
           children: [for (final t in tiles) SizedBox(width: width, child: t)],
         );
       },
@@ -178,17 +363,26 @@ class _KpiTile extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+  final Color? accent;
+  final double? progress;
 
-  const _KpiTile({required this.label, required this.value, required this.icon});
+  const _KpiTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.accent,
+    this.progress,
+  });
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final valueColor = accent ?? palette.textPrimary;
     return Semantics(
       label: '$label: $value',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.all(AppSpacing.spaceMD),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: palette.surface,
           borderRadius: BorderRadius.circular(AppSpacing.radiusMD),
@@ -209,17 +403,143 @@ class _KpiTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 20, color: palette.brandText),
-            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(icon, size: 17, color: valueColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTypography.caption(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
-              child: Text(value, style: AppTypography.metricValue(context).copyWith(fontSize: 26)),
+              child: Text(
+                value,
+                style: AppTypography.metricValue(context).copyWith(
+                  fontSize: 24,
+                  color: valueColor,
+                ),
+              ),
             ),
-            const SizedBox(height: 4),
-            Text(label, style: AppTypography.caption(context), maxLines: 2),
+            if (progress != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 5,
+                  backgroundColor: palette.surfaceContainer,
+                  valueColor: AlwaysStoppedAnimation<Color>(valueColor),
+                ),
+              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RatingBreakdownCard extends StatelessWidget {
+  final PartnerReviewStats stats;
+  final VoidCallback onViewReviews;
+
+  const _RatingBreakdownCard({
+    required this.stats,
+    required this.onViewReviews,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.spaceMD),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMD),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'analytics.rating_breakdown'.tr(),
+                  style: AppTypography.h3(context),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.brandText,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: onViewReviews,
+                child: Text(
+                  'analytics.view_reviews'.tr(),
+                  style: AppTypography.bodySmall(context).copyWith(
+                    color: palette.brandText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final star in const [5, 4, 3, 2, 1]) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      '$star★',
+                      style: AppTypography.bodySmall(context).copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: stats.starPercent(star),
+                        minHeight: 8,
+                        backgroundColor: palette.surfaceContainer,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          star >= 4
+                              ? palette.sentimentExcellent
+                              : star == 3
+                                  ? palette.sentimentAverage
+                                  : palette.severityCritical,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${(stats.starPercent(star) * 100).round()}%',
+                      textAlign: TextAlign.end,
+                      style: AppTypography.caption(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

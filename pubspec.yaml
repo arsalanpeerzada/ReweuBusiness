@@ -2,7 +2,7 @@ name: reweu_business
 description: "Reweu Partners - Critical Management System & Incident Companion."
 publish_to: 'none'
 
-version: 1.0.20+20
+version: 1.0.21+21
 
 environment:
   sdk: ^3.12.2
@@ -24,6 +24,7 @@ dependencies:
   # Network & Serialization
   dio: ^5.4.0
   json_annotation: ^4.9.0
+  crypto: ^3.0.8
 
   # Storage & Biometrics
   flutter_secure_storage: ^10.3.1

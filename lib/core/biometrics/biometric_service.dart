@@ -17,7 +17,7 @@ class BiometricService {
       final isDeviceSupported = await _auth.isDeviceSupported();
       return canAuthenticateWithBiometrics && isDeviceSupported;
     } on PlatformException catch (e) {
-      debugPrint('Biometrics availability check error: $e');
+      if (kDebugMode) debugPrint('Biometrics availability check error: $e');
       return false;
     }
   }
@@ -26,7 +26,7 @@ class BiometricService {
     try {
       return await _auth.getAvailableBiometrics();
     } on PlatformException catch (e) {
-      debugPrint('Available biometrics query error: $e');
+      if (kDebugMode) debugPrint('Available biometrics query error: $e');
       return [];
     }
   }
@@ -72,7 +72,7 @@ class BiometricService {
         ),
       );
     } on PlatformException catch (e) {
-      debugPrint('Biometric authentication error: $e');
+      if (kDebugMode) debugPrint('Biometric authentication error: $e');
       return false;
     }
   }

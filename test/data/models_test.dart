@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reweu_business/data/models/auth_models.dart';
 import 'package:reweu_business/data/models/incident.dart';
 import 'package:reweu_business/data/models/incident_analytics.dart';
+import 'package:reweu_business/data/models/review.dart';
 
 void main() {
   test('IncidentDetailResponse parses the backend detail shape', () {
@@ -93,5 +94,45 @@ void main() {
     expect(b.id, 3);
     expect(b.businessId, 8);
     expect(b.locationName, 'Lahore');
+  });
+
+  test('PartnerReviewsPage parses reviews, aggregate stats, and linked incidents', () {
+    final page = PartnerReviewsPage.fromJson({
+      'content': [
+        {
+          'reviewId': 502,
+          'rating': 1.5,
+          'reviewText': 'Cold food',
+          'createdAt': '2026-12-11T10:00:00',
+          'authorName': 'Bilal M.',
+          'branchId': 83,
+          'branchName': 'DHA Phase 6',
+          'reviewSource': 'QR',
+          'dimensions': [
+            {'name': 'Food', 'score': 1},
+            {'name': 'Service', 'score': 2},
+          ],
+          'incidentId': 101,
+          'incidentCode': 'INT-261211-0412',
+          'incidentSeverity': 'CRITICAL',
+          'incidentStatus': 'OPEN',
+        },
+      ],
+      'last': false,
+      'totalElements': 106,
+      'averageRating': 4.2,
+      'totalReviews': 106,
+      'moodIndex': 72.5,
+      'starCounts': {'5': 55, '4': 25, '3': 12, '2': 8, '1': 6},
+    });
+
+    expect(page.isLast, isFalse);
+    expect(page.totalElements, 106);
+    expect(page.stats.averageRating, closeTo(4.2, 1e-9));
+    expect(page.stats.moodIndex, closeTo(72.5, 1e-9));
+    expect(page.stats.starCounts[5], 55);
+    expect(page.items.single.hasIncident, isTrue);
+    expect(page.items.single.incidentCode, 'INT-261211-0412');
+    expect(page.items.single.dimensions.length, 2);
   });
 }

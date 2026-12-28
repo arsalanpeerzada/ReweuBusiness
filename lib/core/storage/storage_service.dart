@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class StorageService {
   static const String _keyToken = 'auth_token';
   static const String _legacyKeyToken = 'jwt_token';
+  static const String _keyRefreshToken = 'refresh_token';
   static const String _keyUserId = 'user_id';
   static const String _keyBusinessId = 'business_id';
   static const String _keyBranchId = 'branch_id';
@@ -27,6 +28,9 @@ class StorageService {
   final FlutterSecureStorage _secureStorage;
   final SharedPreferences prefs;
   String? _token;
+  String? _refreshToken;
+  String? _userEmail;
+  String? _userName;
 
   StorageService({
     FlutterSecureStorage? secureStorage,
@@ -59,6 +63,23 @@ class StorageService {
     }
     _token = await _readSecure(_keyToken) ?? await _readSecure(_legacyKeyToken);
     if (_token != null && _token!.isEmpty) _token = null;
+
+    _refreshToken = await _readSecure(_keyRefreshToken);
+    if (_refreshToken != null && _refreshToken!.isEmpty) _refreshToken = null;
+
+    // Migrate user PII (email/name) out of plaintext SharedPreferences into secure storage.
+    final legacyEmail = prefs.getString(_keyUserEmail);
+    if (legacyEmail != null && legacyEmail.isNotEmpty) {
+      await _writeSecure(_keyUserEmail, legacyEmail);
+      await prefs.remove(_keyUserEmail);
+    }
+    final legacyName = prefs.getString(_keyUserName);
+    if (legacyName != null && legacyName.isNotEmpty) {
+      await _writeSecure(_keyUserName, legacyName);
+      await prefs.remove(_keyUserName);
+    }
+    _userEmail = await _readSecure(_keyUserEmail);
+    _userName = await _readSecure(_keyUserName);
   }
 
   // Token management
@@ -67,18 +88,29 @@ class StorageService {
     await _writeSecure(_keyToken, token);
   }
 
+  Future<void> saveRefreshToken(String refreshToken) async {
+    _refreshToken = refreshToken;
+    await _writeSecure(_keyRefreshToken, refreshToken);
+  }
+
   /// The current token, held in memory after [init] so routing can check the
   /// session synchronously.
   String? get token => _token;
+
+  String? get refreshToken => _refreshToken;
 
   bool get hasToken => _token != null && _token!.isNotEmpty;
 
   Future<String?> getToken() async => _token;
 
+  Future<String?> getRefreshToken() async => _refreshToken;
+
   Future<void> deleteToken() async {
     _token = null;
+    _refreshToken = null;
     await _deleteSecure(_keyToken);
     await _deleteSecure(_legacyKeyToken);
+    await _deleteSecure(_keyRefreshToken);
   }
 
   // User and Business context
@@ -102,10 +134,14 @@ class StorageService {
       await prefs.remove(_keyBranchId);
     }
     if (userEmail != null) {
-      await prefs.setString(_keyUserEmail, userEmail);
+      _userEmail = userEmail;
+      await _writeSecure(_keyUserEmail, userEmail);
+      await prefs.remove(_keyUserEmail);
     }
     if (userName != null) {
-      await prefs.setString(_keyUserName, userName);
+      _userName = userName;
+      await _writeSecure(_keyUserName, userName);
+      await prefs.remove(_keyUserName);
     }
     if (roles != null) {
       await prefs.setStringList(_keyRoles, roles);
@@ -123,8 +159,8 @@ class StorageService {
   int? getUserId() => prefs.getInt(_keyUserId);
   int? getBusinessId() => prefs.getInt(_keyBusinessId);
   int? getBranchId() => prefs.getInt(_keyBranchId);
-  String? getUserEmail() => prefs.getString(_keyUserEmail);
-  String? getUserName() => prefs.getString(_keyUserName);
+  String? getUserEmail() => _userEmail;
+  String? getUserName() => _userName;
   List<String> getRoles() => prefs.getStringList(_keyRoles) ?? [];
   bool isSuperAdmin() => getRoles().contains('SUPER_ADMIN');
 
@@ -178,6 +214,9 @@ class StorageService {
 
   Future<void> clearAll() async {
     _token = null;
+    _refreshToken = null;
+    _userEmail = null;
+    _userName = null;
     try {
       await _secureStorage.deleteAll();
     } catch (_) {}

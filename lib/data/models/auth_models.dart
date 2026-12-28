@@ -21,6 +21,7 @@ class LoginUserResponse {
   final String userName;
   final String? createdAt;
   final String token;
+  final String? refreshToken;
   final List<String> roles;
   final List<String> permissions;
   final String subscriptionTier;
@@ -33,6 +34,7 @@ class LoginUserResponse {
     required this.userName,
     this.createdAt,
     required this.token,
+    this.refreshToken,
     this.roles = const [],
     this.permissions = const [],
     this.subscriptionTier = 'FREE',
@@ -60,6 +62,7 @@ class LoginUserResponse {
       userName: json['userName']?.toString() ?? '',
       createdAt: json['createdAt']?.toString(),
       token: token,
+      refreshToken: json['refreshToken']?.toString(),
       roles: (json['roles'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       permissions:
           (json['permissions'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],

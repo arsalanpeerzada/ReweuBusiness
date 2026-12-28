@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../config/api_constants.dart';
 import '../storage/storage_service.dart';
 import 'api_exception.dart';
+import 'secure_http_client.dart';
 
 class ApiService {
   final Dio dio;
@@ -10,6 +11,7 @@ class ApiService {
   static void Function()? onSessionExpired;
   String? _authToken;
   bool _sessionExpiryInFlight = false;
+  Future<String?>? _refreshInFlight;
 
   ApiService({
     required this.storageService,
@@ -19,6 +21,7 @@ class ApiService {
               BaseOptions(
                 baseUrl: ApiConstants.baseUrl,
                 connectTimeout: const Duration(seconds: 20),
+                sendTimeout: const Duration(seconds: 20),
                 receiveTimeout: const Duration(seconds: 20),
                 headers: {
                   'Content-Type': 'application/json',
@@ -26,6 +29,9 @@ class ApiService {
                 },
               ),
             ) {
+    if (dioClient == null) {
+      SecureHttpClient.attachHardenedAdapter(dio);
+    }
     _setupInterceptors();
   }
 
@@ -71,8 +77,28 @@ class ApiService {
         onError: (DioException error, handler) async {
           if (error.response?.statusCode == 401) {
             final path = error.requestOptions.path;
-            final isPublic = path.contains('/login') || path.contains(ApiConstants.supportConfig);
+            final isPublic = path.contains('/login') ||
+                path.contains(ApiConstants.refreshToken) ||
+                path.contains(ApiConstants.logout) ||
+                path.contains(ApiConstants.supportConfig);
             final hadToken = _authToken != null && _authToken!.isNotEmpty;
+            final alreadyRetried = error.requestOptions.extra['_retried'] == true;
+
+            if (!isPublic && hadToken && !alreadyRetried) {
+              final refreshedToken = await _tryRefreshSession();
+              if (refreshedToken != null && refreshedToken.isNotEmpty) {
+                try {
+                  final retryOptions = error.requestOptions;
+                  retryOptions.headers['Authorization'] = 'Bearer $refreshedToken';
+                  retryOptions.extra['_retried'] = true;
+                  final response = await dio.fetch<dynamic>(retryOptions);
+                  return handler.resolve(response);
+                } on DioException catch (retryError) {
+                  return handler.next(retryError);
+                }
+              }
+            }
+
             if (!isPublic && hadToken && !_sessionExpiryInFlight) {
               _sessionExpiryInFlight = true;
               clearAuthToken();
@@ -156,6 +182,68 @@ class ApiService {
       return value['content'] as List<dynamic>;
     }
     return const [];
+  }
+
+  Future<String?> _tryRefreshSession() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+
+    final future = _performRefresh();
+    _refreshInFlight = future;
+    future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+    return future;
+  }
+
+  Future<String?> _performRefresh() async {
+    final storedRefresh = await storageService.getRefreshToken();
+    if (storedRefresh == null || storedRefresh.isEmpty) return null;
+
+    try {
+      final response = await dio.post(
+        ApiConstants.refreshToken,
+        data: {'refreshToken': storedRefresh},
+        options: Options(headers: {'Authorization': null}),
+      );
+      final inner = _asMap(_unwrap(response.data));
+      final newToken = inner['token']?.toString() ?? '';
+      final newRefresh = inner['refreshToken']?.toString() ?? '';
+      if (newToken.isEmpty) return null;
+
+      await storageService.saveToken(newToken);
+      if (newRefresh.isNotEmpty) {
+        await storageService.saveRefreshToken(newRefresh);
+      }
+      setAuthToken(newToken);
+      return newToken;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Revokes a refresh token server-side when signing out.
+  Future<void> logoutSession(String refreshToken) async {
+    if (refreshToken.isEmpty) return;
+    try {
+      await dio.post(
+        ApiConstants.logout,
+        data: {'refreshToken': refreshToken},
+      );
+    } catch (_) {
+      // Best-effort: local session is still cleared even if offline.
+    }
+  }
+
+  /// Revokes all active sessions for the signed-in user across all devices.
+  Future<void> logoutAllSessions() async {
+    try {
+      await dio.post(ApiConstants.logoutAll);
+    } on DioException catch (e) {
+      throw toApiException(e);
+    }
   }
 
   // User Login
@@ -370,6 +458,38 @@ class ApiService {
           if (startDate != null) 'startDate': _isoLocal(startDate),
           if (endDate != null) 'endDate': _isoLocal(endDate),
         },
+      );
+      return _asMap(_unwrap(response.data));
+    } on DioException catch (e) {
+      throw toApiException(e);
+    }
+  }
+
+  // Partner-scoped Business Reviews (paginated + aggregate rating stats)
+  Future<Map<String, dynamic>> getBusinessReviews(
+    int businessId, {
+    int? branchId,
+    String? filter,
+    String? search,
+    int page = 0,
+    int size = AppConfig.incidentPageSize,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{
+        'page': page,
+        'size': size,
+      };
+      if (branchId != null) queryParams['branchId'] = branchId;
+      if (filter != null && filter.isNotEmpty && filter != 'ALL') {
+        queryParams['filter'] = filter;
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        queryParams['search'] = search.trim();
+      }
+
+      final response = await dio.get(
+        '${ApiConstants.reviewsByBusiness}/$businessId',
+        queryParameters: queryParams,
       );
       return _asMap(_unwrap(response.data));
     } on DioException catch (e) {
